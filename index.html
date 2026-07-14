@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Phish and Chips — Scan the QR code before it scans you</title>
+<meta name="description" content="Phish and Chips scans QR codes with your camera, decodes what's really behind them, and gives you a plain-language verdict before you ever open the link." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fjalla+One&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-deep:#0A0F1E;
+    --navy-panel:#111A2E;
+    --navy-panel-2:#0D1526;
+    --line:rgba(255,255,255,0.08);
+    --blue:#2F6FE4;
+    --blue-glow:#6FA1FF;
+    --gold:#F5B300;
+    --gold-deep:#C98A00;
+    --white:#F5F8FF;
+    --muted:#8C9BC0;
+    --muted-dim:#5D6B8C;
+    --danger:#EF4B4B;
+    --safe:#28C793;
+    --warn:#F5B300;
+    --radius-lg:28px;
+    --radius-md:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+  }
+  body{
+    background:var(--navy-deep);
+    color:var(--white);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  h1,h2,h3,.display{
+    font-family:'Fjalla One',sans-serif;
+    font-weight:400;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+  }
+  .mono{
+    font-family:'IBM Plex Mono',monospace;
+    letter-spacing:1.5px;
+  }
+  a{color:inherit;text-decoration:none;}
+  img{display:block;max-width:100%;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px;}
+
+  /* Background texture */
+  .bg-glow{
+    position:fixed;inset:0;z-index:-2;
+    background:
+      radial-gradient(700px 500px at 15% -5%, rgba(47,111,228,0.20), transparent 60%),
+      radial-gradient(600px 500px at 100% 20%, rgba(245,179,0,0.10), transparent 55%),
+      var(--navy-deep);
+  }
+  .bg-grid{
+    position:fixed;inset:0;z-index:-1;opacity:0.05;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.6) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.6) 1px, transparent 1px);
+    background-size:42px 42px;
+  }
+
+  /* SCROLL REVEAL */
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease, transform .7s ease;}
+  .reveal.in{opacity:1;transform:translateY(0);}
+
+  /* NAV */
+  nav{
+    position:sticky;top:0;z-index:50;
+    background:rgba(10,15,30,0.75);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  nav .wrap{
+    height:76px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand img{width:38px;height:38px;}
+  .brand-text{font-family:'Fjalla One',sans-serif;font-size:20px;letter-spacing:0.5px;line-height:1;}
+  .brand-text span{color:var(--gold);}
+  .nav-links{display:flex;gap:34px;font-size:14px;font-weight:600;color:var(--muted);}
+  .nav-links a:hover{color:var(--white);}
+  .nav-cta{
+    background:var(--gold);color:#1a1200;font-weight:800;font-size:13px;
+    padding:11px 22px;border-radius:100px;letter-spacing:0.3px;
+    box-shadow:0 6px 20px rgba(245,179,0,0.25);
+  }
+  @media (max-width:900px){ .nav-links{display:none;} }
+
+  /* HERO */
+  .hero{ padding:90px 0 60px; }
+  .hero .wrap{
+    display:grid;grid-template-columns:1.05fr 0.95fr;gap:50px;align-items:center;
+  }
+  @media (max-width:960px){ .hero .wrap{grid-template-columns:1fr;} .hero{padding-top:56px;} }
+
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;
+    color:var(--blue-glow);letter-spacing:2px;text-transform:uppercase;
+    background:rgba(47,111,228,0.12);border:1px solid rgba(47,111,228,0.3);
+    padding:7px 14px;border-radius:100px;margin-bottom:22px;
+  }
+  .eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px var(--safe);}
+
+  .hero h1{
+    font-size:clamp(38px,5.4vw,60px);
+    line-height:1.05;
+    color:var(--white);
+  }
+  .hero h1 .accent{color:var(--gold);}
+  .hero h1 .accent2{color:var(--blue-glow);}
+
+  .hero-sub{
+    margin-top:22px;font-size:17px;line-height:1.65;color:var(--muted);
+    max-width:480px;font-weight:400;
+  }
+  .hero-cta{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap;}
+  .btn-primary{
+    background:linear-gradient(180deg,#FFC72C,var(--gold));
+    color:#1a1200;font-weight:800;font-size:14px;
+    padding:16px 28px;border-radius:14px;
+    box-shadow:0 10px 26px rgba(245,179,0,0.28);
+    display:inline-flex;align-items:center;gap:8px;
+    border:none;cursor:pointer;
+  }
+  .btn-ghost{
+    border:1px solid var(--line);color:var(--white);font-weight:700;font-size:14px;
+    padding:16px 26px;border-radius:14px;background:rgba(255,255,255,0.03);
+  }
+  .hero-note{margin-top:18px;font-size:12.5px;color:var(--muted-dim);font-family:'IBM Plex Mono',monospace;}
+
+  /* PHONE / SCANNER MOCK */
+  .phone-frame{
+    position:relative;
+    background:var(--navy-panel);
+    border:1px solid var(--line);
+    border-radius:36px;
+    padding:22px;
+    box-shadow:0 30px 70px rgba(0,0,0,0.45);
+    max-width:380px;margin:0 auto;
+  }
+  .phone-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding:0 4px;}
+  .phone-top .dot-row{display:flex;gap:6px;}
+  .phone-top .dot-row span{width:8px;height:8px;border-radius:50%;background:var(--muted-dim);}
+  .phone-top .dot-row span:first-child{background:var(--danger);}
+  .phone-top .label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1.5px;}
+
+  .viewfinder{
+    position:relative;height:280px;border-radius:22px;overflow:hidden;
+    background:
+      radial-gradient(circle at 30% 15%, rgba(47,111,228,0.30), transparent 60%),
+      #060B18;
+    border:1px solid var(--line);
+    margin-bottom:16px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .qr-mock{
+    display:grid;
+    grid-template-columns:repeat(17,1fr);
+    grid-template-rows:repeat(17,1fr);
+    width:150px;height:150px;
+    background:#fff;
+    border-radius:8px;
+    padding:8px;
+    gap:1px;
+  }
+  .qr-mock i{background:transparent;border-radius:1px;}
+  .qr-mock i.on{background:#0A0F1E;}
+
+  .corners span{ position:absolute;width:26px;height:26px;border-color:var(--blue-glow); }
+  .cn1{top:14px;left:14px;border-top:3px solid;border-left:3px solid;border-radius:8px 0 0 0;}
+  .cn2{top:14px;right:14px;border-top:3px solid;border-right:3px solid;border-radius:0 8px 0 0;}
+  .cn3{bottom:14px;left:14px;border-bottom:3px solid;border-left:3px solid;border-radius:0 0 0 8px;}
+  .cn4{bottom:14px;right:14px;border-bottom:3px solid;border-right:3px solid;border-radius:0 0 8px 0;}
+  .sweep-line{
+    position:absolute;left:16px;right:16px;height:2px;
+    background:linear-gradient(90deg, transparent, var(--blue-glow), transparent);
+    box-shadow:0 0 12px var(--blue-glow);
+    animation:sweepY 2.4s ease-in-out infinite;
+  }
+  @keyframes sweepY{
+    0%{top:20px;opacity:0.15;}
+    50%{top:258px;opacity:1;}
+    100%{top:20px;opacity:0.15;}
+  }
+
+  .decoded-line{
+    background:var(--navy-panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);
+    margin-bottom:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  }
+  .decoded-line b{color:var(--blue-glow);font-weight:600;}
+
+  .verdict{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;border-radius:14px;
+    background:rgba(239,75,75,0.12);border:1px solid rgba(239,75,75,0.35);
+  }
+  .verdict .vlabel{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--danger);letter-spacing:1.5px;font-weight:600;}
+  .verdict .vtitle{font-weight:800;font-size:14.5px;color:var(--white);margin-top:2px;}
+  .verdict .vscore{font-family:'IBM Plex Mono',monospace;font-size:22px;color:var(--danger);font-weight:600;}
+
+  /* STATS STRIP */
+  .stats{ padding:50px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line); }
+  .stats .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
+  @media (max-width:760px){ .stats .wrap{grid-template-columns:1fr;} }
+  .stat-item{text-align:center;}
+  .stat-num{ font-family:'Fjalla One',sans-serif;font-size:44px;color:var(--gold);line-height:1; }
+  .stat-label{margin-top:10px;color:var(--muted);font-size:13.5px;line-height:1.5;}
+
+  /* SECTION HEADER */
+  .section{padding:100px 0;}
+  .section-head{max-width:620px;margin-bottom:56px;}
+  .section-head.center{margin-left:auto;margin-right:auto;text-align:center;}
+  .section-eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--gold);
+    letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;font-weight:600;
+  }
+  .section-head h2{font-size:clamp(28px,3.6vw,42px);color:var(--white);line-height:1.1;}
+  .section-head p{margin-top:16px;color:var(--muted);font-size:16px;line-height:1.65;}
+
+  /* FEATURES */
+  .feature-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}
+  @media (max-width:960px){ .feature-grid{grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:560px){ .feature-grid{grid-template-columns:1fr;} }
+  .feature-card{
+    background:var(--navy-panel);border:1px solid var(--line);border-radius:var(--radius-md);
+    padding:28px 24px;transition:border-color .2s, transform .2s;
+  }
+  .feature-card:hover{border-color:rgba(245,179,0,0.35);transform:translateY(-3px);}
+  .feature-icon{
+    width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+    background:rgba(47,111,228,0.15);font-size:22px;margin-bottom:18px;
+  }
+  .feature-card h3{font-family:'Inter',sans-serif;text-transform:none;font-size:16px;font-weight:800;color:var(--white);letter-spacing:0;}
+  .feature-card p{margin-top:10px;font-size:13.5px;color:var(--muted);line-height:1.6;}
+  .feature-tag{
+    display:inline-block;margin-top:14px;font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:1px;text-transform:uppercase;color:var(--gold);
+    background:rgba(245,179,0,0.12);border:1px solid rgba(245,179,0,0.3);
+    padding:4px 9px;border-radius:100px;
+  }
+
+  /* SCAN ENGINE */
+  .engine-panel{
+    background:var(--navy-panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+    overflow:hidden;
+  }
+  .engine-grid{display:grid;grid-template-columns:1fr 1fr;}
+  @media (max-width:820px){ .engine-grid{grid-template-columns:1fr;} }
+  .engine-col{padding:38px 36px;}
+  .engine-col:first-child{border-right:1px solid var(--line);}
+  @media (max-width:820px){ .engine-col:first-child{border-right:none;border-bottom:1px solid var(--line);} }
+  .engine-head{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
+  .engine-dot{width:9px;height:9px;border-radius:50%;}
+  .engine-dot.safe{background:var(--safe);box-shadow:0 0 8px var(--safe);}
+  .engine-dot.gold{background:var(--gold);box-shadow:0 0 8px var(--gold);}
+  .engine-title{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--white);font-weight:600;}
+  .engine-sub{font-size:13px;color:var(--muted);margin-bottom:22px;line-height:1.6;}
+  .tag-cloud{display:flex;flex-wrap:wrap;gap:9px;}
+  .tag{
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--white);
+    background:var(--navy-panel-2);border:1px solid var(--line);
+    padding:8px 13px;border-radius:9px;
+  }
+
+  /* HOW IT WORKS */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;position:relative;}
+  @media (max-width:860px){ .steps{grid-template-columns:1fr;gap:30px;} }
+  .step{padding:0 26px;position:relative;}
+  .step:first-child{padding-left:0;}
+  .step:not(:last-child)::after{
+    content:"";position:absolute;top:26px;right:0;width:1px;height:60px;background:var(--line);
+  }
+  @media (max-width:860px){ .step:not(:last-child)::after{display:none;} }
+  .step-num{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--gold);font-weight:600;
+    border:1px solid rgba(245,179,0,0.35);width:34px;height:34px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;margin-bottom:20px;
+  }
+  .step h3{font-family:'Inter',sans-serif;text-transform:none;font-size:17px;font-weight:800;color:var(--white);}
+  .step p{margin-top:10px;font-size:14px;color:var(--muted);line-height:1.65;max-width:280px;}
+
+  /* LEARN */
+  .learn-panel{
+    background:linear-gradient(135deg, rgba(47,111,228,0.10), rgba(245,179,0,0.05));
+    border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:44px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;
+  }
+  @media (max-width:860px){ .learn-panel{grid-template-columns:1fr;padding:32px 24px;} }
+  .learn-panel h2{font-size:clamp(24px,3vw,34px);color:var(--white);margin-bottom:16px;}
+  .learn-panel p{color:var(--muted);font-size:15px;line-height:1.65;margin-bottom:24px;}
+  .flag-list{display:flex;flex-direction:column;gap:14px;}
+  .flag-item{
+    display:flex;gap:14px;align-items:flex-start;
+    background:var(--navy-panel-2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+  }
+  .flag-item .fi{
+    width:28px;height:28px;border-radius:8px;background:rgba(239,75,75,0.15);
+    color:var(--danger);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;font-weight:800;
+  }
+  .flag-item div h4{font-size:13.5px;font-weight:700;color:var(--white);margin-bottom:4px;}
+  .flag-item div p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.5;}
+
+  /* PRICING */
+  .pricing-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media (max-width:760px){ .pricing-grid{grid-template-columns:1fr;} }
+  .price-card{
+    background:var(--navy-panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:36px;position:relative;
+  }
+  .price-card.hi{border-color:rgba(245,179,0,0.4);background:linear-gradient(160deg, rgba(245,179,0,0.07), var(--navy-panel) 60%);}
+  .price-badge{
+    position:absolute;top:-13px;left:36px;
+    background:var(--gold);color:#1a1200;font-size:10.5px;font-weight:800;
+    padding:5px 12px;border-radius:100px;letter-spacing:0.5px;
+  }
+  .price-name{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+  .price-amount{font-family:'Fjalla One',sans-serif;font-size:40px;color:var(--white);}
+  .price-amount span{font-family:'Inter',sans-serif;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0;}
+  .price-list{margin-top:26px;display:flex;flex-direction:column;gap:13px;}
+  .price-list div{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--muted);line-height:1.5;}
+  .price-list div b{color:var(--white);font-weight:600;}
+  .check{color:var(--safe);font-weight:800;flex-shrink:0;}
+  .cross{color:var(--muted-dim);font-weight:800;flex-shrink:0;}
+
+  /* DOWNLOAD CTA */
+  .cta-band{
+    background:var(--navy-panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:60px 50px;text-align:center;position:relative;overflow:hidden;
+  }
+  .cta-band::before{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(500px 240px at 50% 0%, rgba(245,179,0,0.14), transparent 70%);
+  }
+  .cta-band h2{font-size:clamp(26px,3.6vw,40px);color:var(--white);position:relative;}
+  .cta-band p{margin-top:14px;color:var(--muted);font-size:15px;position:relative;}
+  .store-row{display:flex;gap:14px;justify-content:center;margin-top:32px;flex-wrap:wrap;position:relative;}
+  .store-btn{
+    display:flex;align-items:center;gap:10px;
+    border:1px solid var(--line);background:rgba(255,255,255,0.04);
+    padding:13px 22px;border-radius:14px;font-size:13px;color:var(--white);font-weight:600;
+  }
+  .store-btn .store-icon{font-size:20px;}
+  .store-btn .store-text small{display:block;color:var(--muted-dim);font-size:10px;text-transform:uppercase;letter-spacing:1px;}
+  .store-btn .store-text b{font-size:14px;}
+  .store-btn.disabled{opacity:0.55;}
+
+  /* FOOTER */
+  footer{border-top:1px solid var(--line);padding:50px 0 34px;}
+  footer .wrap{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;}
+  .footer-brand{display:flex;align-items:center;gap:10px;}
+  .footer-brand img{width:26px;height:26px;}
+  .footer-brand span{font-family:'Fjalla One',sans-serif;font-size:15px;color:var(--muted);}
+  .footer-links{display:flex;gap:26px;font-size:13px;color:var(--muted);}
+  .footer-links a:hover{color:var(--white);}
+  .footer-copy{font-size:12px;color:var(--muted-dim);margin-top:26px;font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+<div class="bg-grid"></div>
+
+<nav>
+  <div class="wrap">
+    <a href="#" class="brand">
+      <img src="logo_mic.png" alt="Phish and Chips logo" />
+      <div class="brand-text">PHISH <span>&amp; CHIPS</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#engine">Scan engine</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="privacy.html">Privacy</a>
+    </div>
+    <a href="#download" class="nav-cta">Get the app</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Camera-based QR scanning</div>
+      <h1>Every QR code has a hidden <span class="accent">destination</span>.<br/>We show you the <span class="accent2">real one</span>.</h1>
+      <p class="hero-sub">Point your camera at any QR code — on a flyer, a parking meter, a menu, an email — and get a plain-language verdict before the link ever opens.</p>
+      <div class="hero-cta">
+        <a href="#download" class="btn-primary">Download free →</a>
+        <a href="#how" class="btn-ghost">See how it works</a>
+      </div>
+      <div class="hero-note">// NO TYPING — JUST POINT AND SCAN</div>
+    </div>
+
+    <div class="phone-frame reveal">
+      <div class="phone-top">
+        <div class="dot-row"><span></span><span></span><span></span></div>
+        <div class="label">SCANNER</div>
+      </div>
+      <div class="viewfinder">
+        <div class="qr-mock" id="qrMock"></div>
+        <div class="corners">
+          <span class="cn1"></span><span class="cn2"></span><span class="cn3"></span><span class="cn4"></span>
+        </div>
+        <div class="sweep-line"></div>
+      </div>
+      <div class="decoded-line">DECODED → <b>paypa1-secure-login.net/verify</b></div>
+      <div class="verdict">
+        <div>
+          <div class="vlabel">VERDICT</div>
+          <div class="vtitle">Dangerous — lookalike domain</div>
+        </div>
+        <div class="vscore">92</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="stats reveal">
+  <div class="wrap">
+    <div class="stat-item">
+      <div class="stat-num">3.4B</div>
+      <div class="stat-label">Phishing emails sent every single day, worldwide.</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">36%</div>
+      <div class="stat-label">Of all data breaches start with a phishing message.</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">11s</div>
+      <div class="stat-label">A new phishing site goes live somewhere on the web.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="section-eyebrow">What it does</div>
+      <h2>One scan, a plain answer.</h2>
+      <p>No jargon, no security-team lingo — just a clear read on whether a QR code is safe to open, plus the reasons why.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon">📷</div>
+        <h3>QR code scanning</h3>
+        <p>Open the scanner and aim at any code. We decode it and check the destination before you ever land on it.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">📶</div>
+        <h3>Wi-Fi QR safety</h3>
+        <p>Wi-Fi QR codes are read directly — network name and password shown to you, without ever opening a link.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🕵️</div>
+        <h3>Deep scan</h3>
+        <p>Unmask shortened links, check how old the domain really is, and get an AI-backed risk read for the full picture.</p>
+        <span class="feature-tag">1 free daily · unlimited on Premium</span>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">📊</div>
+        <h3>History &amp; insights</h3>
+        <p>Every scan is saved. See your threat breakdown and the red flags that show up most often for you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="engine">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="section-eyebrow">Under the hood</div>
+      <h2>What actually gets checked.</h2>
+      <p>Every scan runs a full set of checks instantly. Go deeper anytime with a one-tap Deep Scan.</p>
+    </div>
+    <div class="engine-panel reveal">
+      <div class="engine-grid">
+        <div class="engine-col">
+          <div class="engine-head"><span class="engine-dot safe"></span><span class="engine-title">Instant scan</span></div>
+          <p class="engine-sub">Runs the moment a code is decoded — no waiting, no extra tap.</p>
+          <div class="tag-cloud">
+            <span class="tag">Protocol check</span>
+            <span class="tag">Domain structure</span>
+            <span class="tag">Suspicious keywords</span>
+            <span class="tag">Brand impersonation</span>
+            <span class="tag">Encoded characters</span>
+            <span class="tag">Path analysis</span>
+            <span class="tag">TLD risk</span>
+            <span class="tag">Google Safe Browsing</span>
+          </div>
+        </div>
+        <div class="engine-col">
+          <div class="engine-head"><span class="engine-dot gold"></span><span class="engine-title">Deep scan</span></div>
+          <p class="engine-sub">One tap deeper: one free scan a day, unlimited with Premium.</p>
+          <div class="tag-cloud">
+            <span class="tag">Redirect chain tracing</span>
+            <span class="tag">Domain age lookup</span>
+            <span class="tag">AI risk assessment</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="section-eyebrow">How it works</div>
+      <h2>Three steps, a few seconds.</h2>
+    </div>
+    <div class="steps reveal">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Point your camera</h3>
+        <p>Open the scanner and aim it at any QR code. No typing, no copy-pasting.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>We decode &amp; check it</h3>
+        <p>The destination is analyzed instantly against known scam patterns and lookalike domains.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>Get a clear verdict</h3>
+        <p>Safe, suspicious, or dangerous — with the specific reasons behind the score.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="learn">
+  <div class="wrap">
+    <div class="learn-panel reveal">
+      <div>
+        <div class="section-eyebrow">Learn center</div>
+        <h2>Get better at spotting it yourself.</h2>
+        <p>Built into the app: a full guide to phishing and "quishing," the tricks attackers use, and the habits that keep you a step ahead — no scan required to read it.</p>
+        <a href="#download" class="btn-primary">Start learning →</a>
+      </div>
+      <div class="flag-list">
+        <div class="flag-item">
+          <div class="fi">!</div>
+          <div><h4>QR phishing ("quishing")</h4><p>A malicious code on a flyer or parking meter can send you anywhere — always check before you follow one.</p></div>
+        </div>
+        <div class="flag-item">
+          <div class="fi">!</div>
+          <div><h4>Lookalike domains</h4><p>paypa1.com, googIe.com — small swaps that are easy to miss at a glance.</p></div>
+        </div>
+        <div class="flag-item">
+          <div class="fi">!</div>
+          <div><h4>Urgent, threatening language</h4><p>"Act now or your account is suspended" is designed to make you panic, not think.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <div class="section-eyebrow">Pricing</div>
+      <h2>Free to start. Cheaper than your chips.</h2>
+      <p>Core scanning is free, forever. Premium unlocks unlimited deep scans and full history.</p>
+    </div>
+    <div class="pricing-grid reveal">
+      <div class="price-card">
+        <div class="price-name">Free</div>
+        <div class="price-amount">€0</div>
+        <div class="price-list">
+          <div><span class="check">✓</span> Unlimited QR &amp; Wi-Fi scans</div>
+          <div><span class="check">✓</span> Instant risk verdict</div>
+          <div><span class="check">✓</span> 1 deep scan per day</div>
+          <div><span class="cross">–</span> Full scan history</div>
+          <div><span class="cross">–</span> Advanced stats dashboard</div>
+        </div>
+      </div>
+      <div class="price-card hi">
+        <div class="price-badge">MOST POPULAR</div>
+        <div class="price-name">Premium</div>
+        <div class="price-amount">€2 <span>/ month</span></div>
+        <div class="price-list">
+          <div><span class="check">✓</span> Everything in Free</div>
+          <div><span class="check">✓</span> Unlimited deep scans</div>
+          <div><span class="check">✓</span> Unlimited scan history</div>
+          <div><span class="check">✓</span> Advanced stats dashboard</div>
+          <div><b>or €20 / year — 2 months free</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="download">
+  <div class="wrap">
+    <div class="cta-band reveal">
+      <h2>Check before you scan.</h2>
+      <p>Free to start. No account needed for your first scans.</p>
+      <div class="store-row">
+        <a href="#" class="store-btn disabled">
+          <span class="store-icon"></span>
+          <span class="store-text"><small>Coming soon on</small><b>App Store</b></span>
+        </a>
+        <a href="#" class="store-btn disabled">
+          <span class="store-icon">▶</span>
+          <span class="store-text"><small>Coming soon on</small><b>Google Play</b></span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-brand">
+      <img src="logo_mic.png" alt="Phish and Chips" />
+      <span>PHISH &amp; CHIPS</span>
+    </div>
+    <div class="footer-links">
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="mailto:hello@phishandchips.app">Contact</a>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="footer-copy">© 2026 PHISH AND CHIPS — STAY SHARP, STAY SAFE.</div>
+  </div>
+</footer>
+
+<script>
+  // Build a decorative QR-like grid with three finder patterns (visual only)
+  (function(){
+    const size = 17;
+    const el = document.getElementById('qrMock');
+    if(!el) return;
+    const isFinder = (r,c) => (r<7 && c<7) || (r<7 && c>size-8) || (r>size-8 && c<7);
+    const finderOn = (r,c,br,bc) => {
+      const rr = r-br, cc = c-bc;
+      if(rr<0||rr>6||cc<0||cc>6) return false;
+      if(rr===0||rr===6||cc===0||cc===6) return true;
+      if(rr>=2&&rr<=4&&cc>=2&&cc<=4) return true;
+      return false;
+    };
+    let seed = 42;
+    const rand = () => { seed = (seed*9301+49297)%233280; return seed/233280; };
+    for(let r=0;r<size;r++){
+      for(let c=0;c<size;c++){
+        const i = document.createElement('i');
+        let on = false;
+        if(isFinder(r,c)){
+          if(r<7 && c<7) on = finderOn(r,c,0,0);
+          else if(r<7 && c>size-8) on = finderOn(r,c,0,size-7);
+          else on = finderOn(r,c,size-7,0);
+        } else {
+          on = rand() > 0.58;
+        }
+        if(on) i.className = 'on';
+        el.appendChild(i);
+      }
+    }
+  })();
+
+  // Scroll reveal
+  (function(){
+    const els = document.querySelectorAll('.reveal');
+    if(!('IntersectionObserver' in window)){
+      els.forEach(e => e.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if(entry.isIntersecting){
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    els.forEach(e => io.observe(e));
+  })();
+</script>
+
+</body>
+</html>
